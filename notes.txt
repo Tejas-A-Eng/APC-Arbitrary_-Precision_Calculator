@@ -1,0 +1,14 @@
+Input validation – Validating numeric inputs, signs and operators.
+Magnitude comparison – Comparing operands of different lengths and equal lengths.
+Operand swapping – Arranging operands based on magnitude for subtraction.
+Signed arithmetic – Handling positive and negative operands for + and -.
+Operator conversion – Converting signed operations into magnitude addition or subtraction.
+Result sign determination – Deciding the final sign based on operand signs and magnitude.
+Division by zero – Detecting zero divisor, including signed zero.
+Leading zeros – Removing unnecessary zeros before validation and DLL creation.
+Sign-only inputs – Rejecting + and - without digits.
+Zero normalization – Avoiding output such as -0.
+DLL memory management – Properly freeing operand and result DLLs.
+Head and tail handling – Passing operand and result head/tail pointers consistently.
+Function interfaces – Updating arithmetic functions to populate result head and tail through reference.
+Result printing – Printing the sign and digits correctly, then freeing the result DLL.

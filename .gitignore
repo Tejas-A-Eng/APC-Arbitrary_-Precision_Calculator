@@ -1,0 +1,11 @@
+# Executables
+apc
+APC.out
+*.out
+
+# Object files
+*.o
+
+# Temporary files
+*.swp
+*.gch
