@@ -1,14 +1,617 @@
-Input validation – Validating numeric inputs, signs and operators.
-Magnitude comparison – Comparing operands of different lengths and equal lengths.
-Operand swapping – Arranging operands based on magnitude for subtraction.
-Signed arithmetic – Handling positive and negative operands for + and -.
-Operator conversion – Converting signed operations into magnitude addition or subtraction.
-Result sign determination – Deciding the final sign based on operand signs and magnitude.
-Division by zero – Detecting zero divisor, including signed zero.
-Leading zeros – Removing unnecessary zeros before validation and DLL creation.
-Sign-only inputs – Rejecting + and - without digits.
-Zero normalization – Avoiding output such as -0.
-DLL memory management – Properly freeing operand and result DLLs.
-Head and tail handling – Passing operand and result head/tail pointers consistently.
-Function interfaces – Updating arithmetic functions to populate result head and tail through reference.
-Result printing – Printing the sign and digits correctly, then freeing the result DLL.
+Arbitrary Precision Calculator (APC)
+
+Project Notes – Program Flow, Working and Implementation
+
+1. What this project does
+
+The Arbitrary Precision Calculator (APC) is a command-line calculator
+written in C. It performs addition, subtraction, multiplication and
+division on large integer values.
+
+Normally, C integer data types can store only values within a fixed
+range. In this project, the complete number is not stored in a single
+int or long variable. Instead, every digit is stored separately in a
+Doubly Linked List (DLL).
+
+For example, the number 1234 is stored as four nodes:
+
+1 <-> 2 <-> 3 <-> 4
+
+The head points to the first digit (the most significant digit), and the
+tail points to the last digit (the least significant digit).
+
+This lets the program process large numbers digit by digit.
+
+2. Files used in the project
+
+  -----------------------------------------------------------------------
+  File                                What it does
+  ----------------------------------- -----------------------------------
+  main.c                              Starts the program, reads
+                                      command-line arguments, validates
+                                      inputs, handles signs, creates
+                                      operand lists, calls the required
+                                      arithmetic function and prints the
+                                      result.
+
+  main.h                              Contains the DLL structure, macros
+                                      and function declarations shared by
+                                      the source files.
+
+  dll.c                               Contains the common DLL operations
+                                      such as inserting nodes, deleting
+                                      nodes, copying a list and printing
+                                      a list.
+
+  addition.c                          Performs addition using
+                                      digit-by-digit addition and carry
+                                      handling.
+
+  subtraction.c                       Performs magnitude subtraction
+                                      using borrow handling.
+
+  multiplication.c                    Performs multiplication using
+                                      partial products and addition.
+
+  divison.c                           Performs integer division using the
+                                      long division method and repeated
+                                      subtraction.
+
+  notes.txt                           Contains project notes and the
+                                      explanation of the program flow.
+  -----------------------------------------------------------------------
+
+The spelling divison.c is the filename currently used in the project.
+
+3. How the program is executed
+
+The program takes three command-line arguments:
+
+./APC.out operand1 operator operand2
+
+For example:
+
+./APC.out 1234 + 123
+
+Here: - 1234 is the first operand. - + is the operator. - 123 is the
+second operand.
+
+The supported operators are: - + for addition - - for subtraction - x
+for multiplication - / for division
+
+The multiplication operator is entered as x, not *, so the shell does
+not treat it as a wildcard.
+
+4. Overall program workflow
+
+The program follows this order:
+
+1.  Check whether the correct number of command-line arguments is
+    provided.
+2.  Check whether the operator is valid.
+3.  Normalize the operands by removing unnecessary leading zeros while
+    preserving an optional sign.
+4.  Validate both operands.
+5.  Compare the magnitudes of the operands.
+6.  Handle the special case where the dividend is smaller than the
+    divisor.
+7.  Check for division by zero.
+8.  Identify the signs of both operands and decide the actual arithmetic
+    operation.
+9.  Convert the operand digits into DLLs.
+10. Call the required arithmetic function.
+11. Check whether a result was generated.
+12. Print the result with the correct sign.
+13. Free the operand lists.
+
+The main program handles input processing, sign decisions and operation
+selection. The arithmetic files handle the actual digit-by-digit
+calculations.
+
+5. Main program flow diagram
+
+                     START
+                       |
+                       v
+           Read command-line arguments
+                       |
+                       v
+           Are there exactly 3 arguments?
+                 /             \
+               No               Yes
+               |                 |
+               v                 v
+        Print usage error   Check operator
+                                 |
+                                 v
+                        Is operator valid?
+                          /          \
+                        No            Yes
+                        |              |
+                        v              v
+                 Invalid operator   Normalize operands
+                                       |
+                                       v
+                               Validate both operands
+                                       |
+                                       v
+                             Are operands valid?
+                               /          \
+                             No            Yes
+                             |              |
+                             v              v
+                      Invalid operand   Compare magnitudes
+                                            |
+                                            v
+                             Is dividend smaller than divisor
+                                  and operator is '/'?
+                                  /             \
+                                Yes              No
+                                 |                |
+                                 v                v
+                           Print 0 and       If division, check
+                             exit            divisor is zero
+                                                 |
+                                                 v
+                                      Determine operand signs
+                                      and actual operation
+                                                 |
+                                                 v
+                                       Convert digits to DLLs
+                                                 |
+                                                 v
+                                       Select arithmetic function
+                                                 |
+                     +---------------------------+----------------------+
+                     |              |            |                      |
+                     v              v            v                      v
+                  Addition      Subtraction  Multiplication           Division
+                     |              |            |                      |
+                     +--------------+------------+----------------------+
+                                                 |
+                                                 v
+                                        Check result list
+                                                 |
+                                                 v
+                                        Print sign and result
+                                                 |
+                                                 v
+                                         Free operand lists
+                                                 |
+                                                 v
+                                                END
+
+6. Understanding the main program
+
+6.1 Checking command-line arguments
+
+The program first checks argc.
+
+It expects exactly four entries in the argument array: the program name,
+the first operand, the operator and the second operand.
+
+If the user does not provide the required arguments, the program prints
+the usage format:
+
+./APC operand1 operator operand2
+
+6.2 Checking the operator
+
+The program checks whether the operator is one of +, -, x or /.
+
+If another operator is entered, the program displays Invalid operator
+and stops.
+
+6.3 Normalizing the operands
+
+The normalize() function removes unnecessary leading zeros without
+removing the optional sign.
+
+For example: - 000123 becomes 123. - +000123 becomes +123. - -000123
+becomes -123. - 0000 becomes 0.
+
+This makes the later validation and magnitude comparison easier.
+
+6.4 Validating the operands
+
+The validate() function checks both operands.
+
+It allows an optional + or - at the beginning. After the sign, at least
+one digit must be present, and every remaining character must be between
+0 and 9.
+
+So: - 1234 is valid. - +1234 is valid. - -1234 is valid. - 12a4 is
+invalid. - + and - alone are invalid.
+
+The function also compares the magnitudes of the operands: - It returns
+1 when operand 1 is greater than or equal to operand 2. - It returns 2
+when operand 2 is greater than operand 1. - It returns 0 when an operand
+is invalid.
+
+The comparison is based on the number of digits first. If both operands
+have the same number of digits, it compares them digit by digit. The
+sign is not used for this magnitude comparison.
+
+6.5 Why the operands may be swapped
+
+For subtraction, the magnitude of the smaller operand must be subtracted
+from the larger operand. The main program uses the comparison result to
+arrange the operands accordingly.
+
+The arithmetic function therefore works with the magnitude order
+selected by main.c. The main program separately determines whether the
+final answer should be negative.
+
+For division, if the dividend magnitude is smaller than the divisor
+magnitude, the integer quotient is immediately 0. The program prints
+zero and returns without calling division().
+
+6.6 Checking division by zero
+
+Before calling the division function, the program checks whether the
+second operand contains only zeroes after its optional sign.
+
+This also catches signed zero such as +0 and -0.
+
+If the divisor is zero, the program displays:
+
+Division by zero error
+
+Otherwise, it continues with the normal calculation.
+
+6.7 Determining the actual operation and result sign
+
+The program reads the signs of the original operands and decides which
+magnitude operation is required.
+
+For addition and subtraction, the operator may be changed internally: -
+Adding numbers with the same sign uses magnitude addition. - Adding
+numbers with different signs uses magnitude subtraction. - Subtracting
+numbers with different signs uses magnitude addition. - Subtracting
+numbers with the same sign uses magnitude subtraction.
+
+The main program also determines the result sign using the original
+operand signs and, when needed, the magnitude comparison.
+
+For multiplication and division, the result sign is determined by
+multiplying the two operand signs: - Same signs produce a positive
+result. - Different signs produce a negative result.
+
+The program avoids printing a negative sign when the result is zero.
+
+6.8 Converting the operands into DLLs
+
+After the checks and sign decisions, digit_to_list() converts each
+operand into a DLL.
+
+It skips the optional sign and inserts each digit into the list from
+left to right.
+
+For example, 1234 becomes:
+
+head -> 1 <-> 2 <-> 3 <-> 4 <- tail
+
+The sign is handled separately by main.c; it is not stored as a DLL
+digit.
+
+6.9 Calling the arithmetic function
+
+The switch statement selects the correct function based on the actual
+operation:
+
+-   addition() for +
+-   subtraction() for -
+-   multiplication() for x
+-   division() for /
+
+Each arithmetic function receives the operand list pointers and the
+result list pointers. The result is built in a separate DLL.
+
+6.10 Printing and cleaning up
+
+After the arithmetic function returns, the program checks whether
+result_head is NULL. If it is, the program reports that the operation
+failed.
+
+Otherwise, it prints a minus sign when required and then prints the
+digits from the result list.
+
+The current main.c frees both operand lists before returning. The result
+list is also dynamically allocated, so it should be freed after printing
+to complete the memory cleanup. Add or verify this cleanup in the code:
+
+dl_delete_list(&result_head, &result_tail);
+
+7. How the DLL functions work
+
+The Dl structure contains three fields:
+
+    typedef struct node
+    {
+        int data;
+        struct node *prev;
+        struct node *next;
+    } Dl;
+
+-   data stores one digit.
+-   prev points to the previous node.
+-   next points to the next node.
+
+The main DLL functions are:
+
+  Function            Purpose
+  ------------------- ------------------------------------------------
+  dl_insert_first()   Adds a new digit at the beginning of the list.
+  dl_insert_last()    Adds a new digit at the end of the list.
+  dl_delete_first()   Deletes the first node.
+  dl_delete_list()    Frees all nodes in the list.
+  copy_list()         Copies the digits into another list.
+  print_list()        Displays the digits from head to tail.
+
+The insertion and deletion functions update both head and tail pointers
+so that the list remains connected correctly.
+
+8. How each arithmetic operation works
+
+8.1 Addition
+
+Addition starts from the tail of both operand lists because the least
+significant digits must be added first.
+
+For each pair of digits: 1. Add the two digits and the carry. 2. Store
+the last digit of the sum using sum % 10. 3. Calculate the carry using
+sum / 10. 4. Move both pointers to the previous nodes. 5. Continue until
+both lists and the carry are finished.
+
+The result digit is inserted at the beginning of the result list.
+
+Example:
+
+      99
+    +  1
+    ----
+     100
+
+The carry is passed to the next digit until the complete result is
+generated.
+
+8.2 Subtraction
+
+Subtraction also starts from the tails of the lists.
+
+For each digit: 1. Subtract the second operand digit and the borrow from
+the first operand digit. 2. If the difference is negative, add 10 to it.
+3. Set the borrow to 1 when borrowing is required. 4. Insert the
+resulting digit at the beginning of the result list. 5. Move to the
+previous nodes.
+
+The main program has already arranged the operand magnitudes, so this
+function performs the required non-negative magnitude subtraction.
+
+Example:
+
+      100
+    -   1
+    -----
+       99
+
+After subtraction, unnecessary leading zeros are removed.
+
+8.3 Multiplication
+
+Multiplication uses the normal manual multiplication method.
+
+The program takes one digit from the second operand and multiplies it
+with every digit of the first operand. This creates a partial product.
+
+For every digit multiplication: 1. Multiply the two digits and add the
+carry. 2. Insert the result digit into the partial-product list. 3.
+Update the carry. 4. Continue towards the more significant digits. 5.
+Add the final carry if one remains.
+
+For the next digit of the second operand, zeroes are added at the end of
+the partial product to shift its position. The partial products are then
+added using the existing addition() function.
+
+Example:
+
+           123
+         x  12
+         -----
+           246
+    +     1230
+         -----
+          1476
+
+The implementation uses temporary DLLs for partial products and
+intermediate addition results. These temporary lists are deleted after
+they are no longer needed.
+
+8.4 Division
+
+Division uses the long division method.
+
+The program traverses the dividend from the head, which contains the
+most significant digit, towards the tail.
+
+For each dividend digit: 1. Bring the next digit down by appending it to
+the current remainder. 2. Remove unnecessary leading zeroes. 3. Compare
+the remainder with the divisor. 4. While the remainder is greater than
+or equal to the divisor, subtract the divisor from it. 5. Count how many
+times the subtraction is performed. 6. Store that count as the next
+quotient digit. 7. Move to the next dividend digit.
+
+The existing subtraction() function is reused to calculate the new
+remainder. The old remainder list is freed and replaced with the new
+subtraction result.
+
+The comparison helper in divison.c compares the current remainder with
+the divisor. The original operand magnitude comparison is already
+handled in main.c, so it is not repeated inside the division function.
+
+Example:
+
+    123 / 12
+
+    Bring down 1:
+    Remainder = 1
+    1 is smaller than 12, so quotient digit = 0
+
+    Bring down 2:
+    Remainder = 12
+    12 - 12 = 0
+    Quotient digit = 1
+
+    Bring down 3:
+    Remainder = 3
+    3 is smaller than 12, so quotient digit = 0
+
+    Quotient = 10
+    Remainder = 3
+
+The APC currently prints the integer quotient. It does not print the
+remainder or calculate decimal places.
+
+9. Example of the complete program flow
+
+Consider this command:
+
+./APC.out -1234 + +123
+
+The program processes it as follows:
+
+1.  It checks that the required arguments are present.
+2.  It confirms that + is a supported operator.
+3.  It normalizes both operands.
+4.  It validates -1234 and +123.
+5.  It compares the operand magnitudes. The first operand has the larger
+    magnitude.
+6.  It identifies the signs: operand 1 is negative and operand 2 is
+    positive.
+7.  Since the operator is addition and the signs differ, it selects
+    magnitude subtraction.
+8.  It determines that the result sign is negative.
+9.  It converts the operand digits into DLLs: 1234 and 123.
+10. It calls subtraction().
+11. The subtraction function calculates 1234 - 123 = 1111.
+12. The main program prints the negative sign followed by the result.
+
+Output:
+
+    -1111
+
+This example shows how main.c handles the input and sign decisions,
+while the arithmetic function performs the actual digit calculation.
+
+10. Compilation and execution
+
+Compile all C source files from the project directory:
+
+    gcc *.c -o APC.out
+
+For additional compiler warnings:
+
+    gcc -Wall -Wextra *.c -o APC.out
+
+Run the program using:
+
+    ./APC.out 1234 + 123
+    ./APC.out 1234 - 123
+    ./APC.out 1234 x 123
+    ./APC.out 1234 / 123
+
+Expected output:
+
+    1357
+    1111
+    151782
+    10
+
+More examples:
+
+    ./APC.out -1234 + +123
+    ./APC.out -1234 x -123
+    ./APC.out 10005 / 5
+    ./APC.out 1234 / 0
+
+Expected output:
+
+    -1111
+    151782
+    2001
+    Division by zero error
+
+11. Testing performed
+
+The program was tested with: - Normal positive operands. - Explicit
+positive signs. - Negative operands and different sign combinations. -
+Addition cases involving carry propagation. - Subtraction cases
+involving borrow propagation. - Multiplication with different operand
+lengths. - Multiplication by zero. - Exact and non-exact division. -
+Dividend smaller than divisor. - Division by zero. - Leading-zero
+inputs. - Invalid characters in operands. - Large operands.
+
+Some of the tested examples and their outputs are:
+
+  Command                               Output
+  ------------------- ------------------------
+  1234 + 123                              1357
+  1234 - 123                              1111
+  1234 x 123                            151782
+  1234 / 123                                10
+  10005 / 5                               2001
+  987654321 / 12345                      80004
+  000100 / 0005                             20
+  -100 / -5                                 20
+  0 x -100                                   0
+  1234 / 0              Division by zero error
+
+The outputs above matched the expected results in the tests performed.
+
+12. Important points to remember
+
+-   The program uses one DLL node for each decimal digit.
+-   The sign is not stored in the DLL; it is handled separately in
+    main.c.
+-   Addition and subtraction traverse from the tail towards the head.
+-   Division traverses the dividend from the head towards the tail.
+-   Multiplication creates partial products and adds them.
+-   Division reuses the subtraction function to calculate the remainder.
+-   main.c handles input validation, original operand magnitude
+    comparison, sign handling and operation selection.
+-   The division module compares only the current remainder with the
+    divisor.
+-   The calculator performs integer division and returns the quotient
+    without decimal places.
+-   The project was tested with several normal, signed, zero, invalid
+    and large-number inputs.
+
+13. Current improvement to verify
+
+The current main.c frees the two operand lists after printing the
+answer. The result list is also allocated dynamically, so it should be
+freed after print_list():
+
+    dl_delete_list(&result_head, &result_tail);
+
+This should be included before main() returns to release the result
+nodes as well.
+
+14. Conclusion
+
+The APC project was developed by splitting the work into smaller
+functions and source files. The DLL is used to store large numbers digit
+by digit, and each arithmetic operation works on those digits instead of
+storing the complete number in a normal integer variable.
+
+The main program takes care of checking the input, handling signs,
+arranging operands when required and calling the correct arithmetic
+function. The arithmetic functions then perform the actual calculation
+and store the answer in a result DLL.
+
+The main idea of the project is to understand how large-number
+arithmetic can be implemented using data structures, pointers and
+dynamic memory allocation in C. During development, the different
+operations were tested with positive and negative numbers, zero, leading
+zeroes, invalid inputs and larger operands. The reported test cases
+produced the expected outputs.
